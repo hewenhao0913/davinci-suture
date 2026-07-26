@@ -1,0 +1,1174 @@
+<title>da Vinci 縫合訓練台 · 主控台模擬</title>
+
+<style>
+  :root{
+    --hull:#0b0d0f;
+    --hull-2:#15181c;
+    --hull-3:#1d2226;
+    --engrave:#2a3036;
+    --ink:#d6dade;
+    --ink-dim:#7f8a93;
+    --ink-faint:#4d565e;
+    --amber:#f0b330;
+    --alert:#e2534b;
+    --lamp:#9fd8cf;
+
+    --f-ui:"Helvetica Neue",Helvetica,Arial,"PingFang TC","Noto Sans TC",sans-serif;
+    --f-body:"PingFang TC","Noto Sans TC","Hiragino Sans",system-ui,-apple-system,sans-serif;
+    --f-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:#050607;
+    color:var(--ink);
+    font-family:var(--f-body);
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior:none;
+  }
+
+  .console{
+    max-width:1000px;
+    margin:0 auto;
+    padding:16px 14px 30px;
+    display:flex;
+    flex-direction:column;
+    gap:0;
+  }
+
+  /* ---- 觀景窗外殼 ---- */
+  .viewer{
+    position:relative;
+    background:#000;
+    border:1px solid #23282d;
+    border-bottom:none;
+    border-radius:14px 14px 0 0;
+    padding:12px 12px 0;
+    box-shadow:0 -1px 0 #333a40 inset;
+  }
+  .viewer::before{
+    content:"";
+    position:absolute;
+    top:5px;left:50%;transform:translateX(-50%);
+    width:86px;height:3px;border-radius:2px;
+    background:#22282d;
+  }
+  .screen-frame{
+    position:relative;
+    border-radius:6px;
+    overflow:hidden;
+    background:#000;
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+    touch-action:none;
+    cursor:crosshair;
+  }
+
+  /* ---- 疊層畫面 ---- */
+  .overlay{
+    position:absolute;inset:0;
+    background:#000;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:13px;
+    padding:24px clamp(18px,5.5vw,52px);
+    z-index:5;
+  }
+  .overlay[hidden]{display:none;}
+  .eyebrow{
+    font-family:var(--f-ui);
+    font-size:10px;
+    letter-spacing:.3em;
+    color:var(--ink-faint);
+    text-transform:uppercase;
+  }
+  .overlay h2{
+    margin:0;
+    font-family:var(--f-body);
+    font-size:clamp(20px,4.4vw,29px);
+    font-weight:600;
+    letter-spacing:.01em;
+    text-wrap:balance;
+    color:#eef2f5;
+  }
+  .overlay p{
+    margin:0;
+    max-width:54ch;
+    font-size:13.5px;
+    line-height:1.78;
+    color:var(--ink-dim);
+  }
+  .overlay p b{color:var(--ink);font-weight:600;}
+
+  /* 頭部感應待機畫面 */
+  .headout{
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    gap:18px;
+    cursor:pointer;
+  }
+  .headout .ring{
+    width:74px;height:74px;
+    border:1px solid #38414a;
+    border-radius:50%;
+    display:grid;place-items:center;
+    animation:breathe 2.6s ease-in-out infinite;
+  }
+  .headout .ring i{
+    width:34px;height:34px;
+    border:1px solid var(--lamp);
+    border-radius:50%;
+    opacity:.7;
+  }
+  @keyframes breathe{50%{border-color:#5a6772;}}
+  .headout h2{font-size:clamp(17px,3.6vw,22px);color:var(--ink-dim);font-weight:400;}
+  .headout .sys{
+    font-family:var(--f-ui);
+    font-size:11px;
+    letter-spacing:.26em;
+    color:var(--amber);
+    text-transform:uppercase;
+  }
+
+  /* 病例清單 */
+  .caselist{
+    display:flex;flex-direction:column;gap:6px;
+    margin:2px 0 0;padding:0;list-style:none;
+  }
+  .caselist li{
+    display:grid;
+    grid-template-columns:auto 1fr auto;
+    align-items:center;
+    gap:12px;
+    border:1px solid #23282d;
+    border-left:2px solid #23282d;
+    padding:10px 13px;
+    font-size:13px;
+    background:#0a0c0e;
+  }
+  .caselist .no{
+    font-family:var(--f-ui);
+    font-size:10px;
+    letter-spacing:.16em;
+    color:var(--ink-faint);
+  }
+  .caselist .nm{color:var(--ink);}
+  .caselist .nm small{
+    display:block;
+    color:var(--ink-faint);
+    font-size:11px;
+    margin-top:2px;
+  }
+  .caselist .st{
+    font-family:var(--f-ui);
+    font-size:10px;
+    letter-spacing:.14em;
+    color:var(--ink-faint);
+    text-transform:uppercase;
+  }
+  .caselist li.open{border-left-color:var(--lamp);cursor:pointer;}
+  .caselist li.open .st{color:var(--lamp);}
+  .caselist li.cleared{border-left-color:var(--amber);}
+  .caselist li.cleared .st{color:var(--amber);}
+  .caselist li.open:hover{background:#101417;}
+
+  .btnrow{display:flex;gap:9px;flex-wrap:wrap;}
+  .btn{
+    appearance:none;
+    border:1px solid #39424a;
+    background:#161a1e;
+    color:var(--ink);
+    font-family:var(--f-ui);
+    font-size:12px;
+    font-weight:500;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    padding:12px 24px;
+    border-radius:3px;
+    cursor:pointer;
+    transition:background .15s,border-color .15s;
+  }
+  .btn:hover{background:#1e242a;border-color:#55616b;}
+  .btn.key{border-color:var(--lamp);color:var(--lamp);}
+  .btn.key:hover{background:rgba(159,216,207,.1);}
+  :is(button,li,.headout):focus-visible{outline:2px solid var(--lamp);outline-offset:2px;}
+
+  /* 結果 */
+  .grade{display:flex;align-items:baseline;gap:14px;}
+  .grade b{
+    font-family:var(--f-ui);
+    font-size:58px;line-height:.86;
+    letter-spacing:-.02em;
+    color:var(--lamp);
+  }
+  .grade b.bad{color:var(--alert);}
+  .grade span{
+    font-family:var(--f-ui);
+    font-size:10.5px;letter-spacing:.18em;
+    color:var(--ink-faint);text-transform:uppercase;
+  }
+  .report{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(104px,1fr));
+    gap:1px;background:#23282d;border:1px solid #23282d;
+  }
+  .report div{background:#0a0c0e;padding:8px 11px;}
+  .report dt{
+    font-family:var(--f-ui);
+    font-size:9.5px;letter-spacing:.15em;
+    color:var(--ink-faint);text-transform:uppercase;
+  }
+  .report dd{
+    margin:4px 0 0;
+    font-family:var(--f-mono);
+    font-size:16px;color:var(--ink);
+    font-variant-numeric:tabular-nums;
+  }
+
+  /* ---- 硬體控制面板 ---- */
+  .deck{
+    background:linear-gradient(180deg,var(--hull-3) 0%, var(--hull-2) 34%, var(--hull) 100%);
+    border:1px solid #23282d;
+    border-radius:0 0 14px 14px;
+    padding:14px 16px 16px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:16px;
+    align-items:flex-end;
+    box-shadow:0 1px 0 #3a4249 inset, 0 22px 40px -26px #000;
+  }
+  .pod{display:flex;flex-direction:column;gap:7px;min-width:0;}
+  .pod.grow{flex:1 1 220px;}
+  .pod h3{
+    margin:0;
+    font-family:var(--f-ui);
+    font-size:9px;font-weight:500;
+    letter-spacing:.24em;
+    text-transform:uppercase;
+    color:var(--ink-faint);
+  }
+  .keys{display:flex;gap:5px;}
+  .keys button{
+    appearance:none;
+    min-width:56px;
+    border:1px solid #2c3339;
+    border-top-color:#3d454c;
+    background:linear-gradient(180deg,#20262b,#14181c);
+    color:var(--ink-dim);
+    font-family:var(--f-mono);
+    font-size:12.5px;
+    letter-spacing:.04em;
+    padding:11px 8px;
+    border-radius:3px;
+    cursor:pointer;
+    transition:color .15s,border-color .15s,box-shadow .15s;
+  }
+  .keys button:hover{color:var(--ink);}
+  .keys button[aria-pressed="true"]{
+    color:var(--lamp);
+    border-color:#41525a;
+    box-shadow:0 0 0 1px rgba(159,216,207,.28), 0 0 12px -4px var(--lamp) inset;
+  }
+  .note{
+    margin:0;
+    font-size:11.5px;line-height:1.62;
+    color:var(--ink-faint);
+    max-width:38ch;
+  }
+  .note b{color:var(--ink-dim);font-weight:600;}
+
+  .plate{
+    font-family:var(--f-ui);
+    font-size:9px;
+    letter-spacing:.22em;
+    color:var(--engrave);
+    text-transform:uppercase;
+    text-align:center;
+    padding-top:10px;
+  }
+
+  @media (max-width:600px){
+    .console{padding:10px 8px 22px;}
+    .viewer{padding:9px 8px 0;border-radius:10px 10px 0 0;}
+    .deck{padding:12px;gap:12px;border-radius:0 0 10px 10px;}
+    .note{display:none;}
+    .pod.grow{flex-basis:100%;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;transition-duration:.01ms !important;}
+  }
+</style>
+
+<div class="console">
+
+  <div class="viewer">
+    <div class="screen-frame">
+      <canvas id="cv" width="900" height="640" aria-label="內視鏡視野"></canvas>
+
+      <!-- 頭部感應待機 -->
+      <section class="overlay headout" id="scHead" tabindex="0" role="button" aria-label="靠入觀景窗開始">
+        <div class="ring"><i></i></div>
+        <div class="sys">Surgeon Head Out</div>
+        <h2>請將頭部靠入觀景窗</h2>
+        <p style="text-align:center;">真機在偵測到術者離開觀景窗時，會立刻鎖住所有器械。<br>點一下畫面代表你靠了進去。</p>
+      </section>
+
+      <!-- 病例選擇 -->
+      <section class="overlay" id="scMenu" hidden>
+        <div class="eyebrow">Case Selection</div>
+        <h2>今天要縫什麼？</h2>
+        <p>你的手不會碰到病人。手指的動作先經過<b>動作縮放</b>與<b>手震濾除</b>，才變成體內器械的動作——這是達文西真正的兩把刷子，也是這台模擬的核心考題。</p>
+        <ul class="caselist" id="caseList"></ul>
+        <div class="btnrow">
+          <button class="btn key" id="btnStart">開始手術</button>
+          <button class="btn" id="btnHow">操作說明</button>
+        </div>
+      </section>
+
+      <!-- 說明 -->
+      <section class="overlay" id="scHow" hidden>
+        <div class="eyebrow">Console Briefing</div>
+        <h2>三個動作，你就會開刀了</h2>
+        <p><b>移動器械</b>　畫面上任意處按住拖曳。手指走的距離會被縮小，3:1 就是手指走 3、針尖只走 1。放開再重按不會移動器械（等同真機的離合踏板），可以分段慢慢挪過去。</p>
+        <p><b>下針</b>　把針尖停進閃動的目標圈裡穩住，外圈弧線開始填滿，填滿即入針。手抖飄出去就重來，不扣分。</p>
+        <p><b>出針與打結</b>　入針後目標跳到傷口另一側，同樣穩住完成一針。全部縫完後按住畫面打結收線。</p>
+        <p><b>比例怎麼選</b>　1:1 移動最快但手震全放行；5:1 穩如磐石但要拖很多下。傷口一直在流失，慢也是一種失分。</p>
+        <div class="btnrow"><button class="btn key" id="btnBack">返回</button></div>
+      </section>
+
+      <!-- 結果 -->
+      <section class="overlay" id="scResult" hidden>
+        <div class="eyebrow" id="rEyebrow">Operative Report</div>
+        <div class="grade"><b id="rGrade">A</b><span id="rGradeNote"></span></div>
+        <p id="rComment"></p>
+        <dl class="report" id="rReport"></dl>
+        <div class="btnrow">
+          <button class="btn key" id="btnNext">下一個病例</button>
+          <button class="btn" id="btnRetry">重開這台刀</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="deck">
+    <div class="pod">
+      <h3>Motion Scale</h3>
+      <div class="keys" id="segScale">
+        <button data-s="1" aria-pressed="false">1:1</button>
+        <button data-s="3" aria-pressed="true">3:1</button>
+        <button data-s="5" aria-pressed="false">5:1</button>
+      </div>
+    </div>
+    <div class="pod">
+      <h3>Console</h3>
+      <div class="keys">
+        <button id="btnSound" aria-pressed="true">音效</button>
+        <button id="btnAbort">中止</button>
+      </div>
+    </div>
+    <div class="pod grow">
+      <h3>Status</h3>
+      <p class="note" id="deckNote"><b>3:1</b>　手速與穩定的平衡點，新手建議從這裡開始。</p>
+    </div>
+  </div>
+
+  <p class="plate">Surgeon Console Simulator &middot; 教育娛樂用途 &middot; 與真實手術無關</p>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const W = 900, H = 640;
+  const TILE_Y = 548;                 // TilePro 資訊帶起點
+  const VIEW_H = TILE_Y;              // 內視鏡影像高度
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = id => document.getElementById(id);
+
+  const el = {
+    scHead:$("scHead"), scMenu:$("scMenu"), scHow:$("scHow"), scResult:$("scResult"),
+    caseList:$("caseList"), deckNote:$("deckNote"),
+    rGrade:$("rGrade"), rGradeNote:$("rGradeNote"), rComment:$("rComment"),
+    rReport:$("rReport"), rEyebrow:$("rEyebrow"), btnNext:$("btnNext")
+  };
+
+  /* ================= 關卡 ================= */
+  const LEVELS = [
+    {
+      key:"grape", name:"葡萄縫合", sub:"乾式訓練台 · 靜止目標",
+      patient:"DRY LAB / GRAPE", proc:"SUTURE PRACTICE",
+      stitches:4, tol:30, gap:12, offset:36, bleedRate:0.9,
+      lossLabel:"汁液流失", loseWord:"JUICE LOSS",
+      arms:["LARGE NEEDLE DRIVER","PROGRASP FORCEPS","ENDOSCOPE 0°"],
+      wound(t){ return {x:288+324*t, y:322+Math.sin(t*Math.PI)*-10}; },
+      breathe:false, scopeMask:false
+    },
+    {
+      key:"skin", name:"人體表皮縫合", sub:"前臂裂傷 · 需對齊皮緣",
+      patient:"M / 41Y", proc:"LACERATION REPAIR",
+      stitches:6, tol:23, gap:19, offset:40, bleedRate:1.6,
+      lossLabel:"失血", loseWord:"EST. BLOOD LOSS",
+      arms:["LARGE NEEDLE DRIVER","PROGRASP FORCEPS","ENDOSCOPE 0°"],
+      wound(t){ return {x:250+400*t, y:330+Math.sin(t*Math.PI*1.6+.5)*38}; },
+      breathe:false, scopeMask:false
+    },
+    {
+      key:"bowel", name:"微創腸道吻合", sub:"腹腔鏡視野 · 目標隨呼吸起伏",
+      patient:"F / 58Y", proc:"SMALL BOWEL ANASTOMOSIS",
+      stitches:6, tol:19, gap:20, offset:36, bleedRate:2.2,
+      lossLabel:"失血", loseWord:"EST. BLOOD LOSS",
+      arms:["LARGE NEEDLE DRIVER","FENESTRATED BIPOLAR","ENDOSCOPE 30° UP"],
+      wound(t){ return {x:262+376*t, y:312+Math.sin(t*Math.PI*1.15)*26}; },
+      breathe:true, scopeMask:true
+    }
+  ];
+
+  const NOTES = {
+    1:"<b>1:1</b>　移動最快，但手震全數放行，針尖會亂飄。",
+    3:"<b>3:1</b>　手速與穩定的平衡點，新手建議從這裡開始。",
+    5:"<b>5:1</b>　幾乎不抖，但一次拖不了多遠，很吃時間。"
+  };
+
+  /* ================= 狀態 ================= */
+  let mode = "head";                  // head | menu | how | play | result
+  let cleared = [0,0,0], unlocked = 1;
+  let L = null, lv = 0, scaleSetting = 3, sound = true;
+
+  const G = {
+    tip:{x:450,y:200}, jitter:{x:0,y:0,vx:0,vy:0},
+    grabbing:false, last:null,
+    idx:0, phase:"entry", hold:0, holdNeed:0.42, holdSamples:[],
+    accs:[], done:[], loss:0, elapsed:0, bpm:72,
+    particles:[], pools:[], thread:null, breath:0,
+    alerts:[], ecg:new Array(300).fill(0), ecgPhase:0
+  };
+
+  /* ================= 音效 ================= */
+  let ac = null, lastBeat = 0;
+  function tone(freq, dur, type, vol){
+    if(!sound) return;
+    try{
+      ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type||"sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, ac.currentTime);
+      g.gain.linearRampToValueAtTime(vol||0.05, ac.currentTime+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime+dur+0.02);
+    }catch(e){}
+  }
+
+  function alert_(text, kind){
+    G.alerts.push({text, kind:kind||"info", life:2.6});
+    if(G.alerts.length>3) G.alerts.shift();
+  }
+
+  /* ================= 幾何 ================= */
+  function breathOffset(){
+    if(!L || !L.breathe || reduce) return 0;
+    return Math.sin(G.breath*1.05)*11 + Math.sin(G.breath*2.3)*3;
+  }
+  function woundPoint(t){
+    const p = L.wound(Math.max(0,Math.min(1,t)));
+    return {x:p.x, y:p.y+breathOffset()};
+  }
+  function woundNormal(t){
+    const d=0.006, a=L.wound(Math.max(0,t-d)), b=L.wound(Math.min(1,t+d));
+    const dx=b.x-a.x, dy=b.y-a.y, m=Math.hypot(dx,dy)||1;
+    return {x:-dy/m, y:dx/m};
+  }
+  const stitchT = i => (i+0.85)/(L.stitches+0.7);
+  function targetPos(i, side){
+    const t=stitchT(i), p=woundPoint(t), n=woundNormal(t), s = side==="entry" ? -1 : 1;
+    return {x:p.x+n.x*L.offset*s, y:p.y+n.y*L.offset*s};
+  }
+  function currentTarget(){
+    if(G.phase==="entry"||G.phase==="exit") return targetPos(G.idx, G.phase);
+    if(G.phase==="knot"){ const p=woundPoint(0.5); return {x:p.x,y:p.y}; }
+    return null;
+  }
+  const tipReal = () => ({x:G.tip.x+G.jitter.x, y:G.tip.y+G.jitter.y});
+
+  /* ================= 流程 ================= */
+  function startLevel(i){
+    lv=i; L=LEVELS[i]; mode="play";
+    G.tip={x:450,y:170}; G.jitter={x:0,y:0,vx:0,vy:0};
+    G.idx=0; G.phase="entry"; G.hold=0; G.holdNeed=0.42; G.holdSamples=[];
+    G.accs=[]; G.done=[]; G.loss=0; G.elapsed=0;
+    G.bpm = L.breathe?86:74;
+    G.particles=[]; G.pools=[]; G.thread=null; G.alerts=[];
+    hideAll();
+    alert_("INSTRUMENTS INSERTED","info");
+    setTimeout(()=>alert_("READY TO PROCEED","info"), 900);
+    updateDeckNote();
+  }
+  function hideAll(){
+    el.scHead.hidden = el.scMenu.hidden = el.scHow.hidden = el.scResult.hidden = true;
+  }
+
+  function commitAction(){
+    const tgt = currentTarget();
+    const avg = G.holdSamples.length ? G.holdSamples.reduce((a,b)=>a+b,0)/G.holdSamples.length : L.tol;
+    const acc = Math.max(0, Math.min(100, 100-(avg/L.tol)*90));
+    G.holdSamples=[]; G.hold=0;
+
+    if(G.phase==="entry"){
+      G.accs.push(acc);
+      G.thread={from:{...tgt}};
+      G.phase="exit";
+      tone(520,0.09,"square",0.045); spark(tgt,8);
+    } else if(G.phase==="exit"){
+      G.accs.push(acc);
+      G.done.push({t:stitchT(G.idx), acc:(G.accs[G.accs.length-2]+acc)/2});
+      G.thread=null;
+      tone(700,0.12,"triangle",0.05); spark(tgt,10);
+      G.idx++;
+      if(G.idx>=L.stitches){
+        G.phase="knot"; G.holdNeed=1.15;
+        alert_("PLACE KNOT · 按住打結","warn");
+      } else { G.phase="entry"; }
+    } else if(G.phase==="knot"){
+      G.phase="done";
+      alert_("CLOSURE COMPLETE","info");
+      tone(660,0.12,"sine",0.05);
+      setTimeout(()=>tone(880,0.24,"sine",0.05),130);
+      setTimeout(finish,900);
+    }
+  }
+
+  function spark(p,n){
+    if(reduce) return;
+    for(let i=0;i<n;i++) G.particles.push({
+      x:p.x,y:p.y,vx:(Math.random()-0.5)*90,vy:(Math.random()-0.5)*90-20,
+      life:0.5+Math.random()*0.4,max:0.9,r:1.2+Math.random()*1.8
+    });
+  }
+
+  function finish(){
+    mode="result";
+    const avgAcc = G.accs.length ? G.accs.reduce((a,b)=>a+b,0)/G.accs.length : 0;
+    const remain = Math.max(0,100-G.loss);
+    const survived = G.loss < 100;
+    const score = Math.round(avgAcc*0.68 + remain*0.32);
+    let grade = score>=93?"S":score>=84?"A":score>=72?"B":score>=58?"C":"D";
+    if(!survived) grade="F";
+
+    if(survived){
+      cleared[lv]=Math.max(cleared[lv],score);
+      unlocked=Math.max(unlocked,Math.min(LEVELS.length,lv+2));
+    }
+
+    el.rGrade.textContent = grade;
+    el.rGrade.className = (grade==="F"||grade==="D") ? "bad" : "";
+    el.rEyebrow.textContent = survived ? "Operative Report" : "Case Terminated";
+    el.rGradeNote.textContent = survived ? L.name+" · 綜合評等" : L.name+" · 未能完成";
+
+    el.rComment.textContent = {
+      S:"針距平均、皮緣對齊、幾乎沒有多餘動作。這種手放到真的訓練台上，指導醫師會抬頭多看你一眼。",
+      A:"很穩。有一兩針稍微偏了一點，但整體癒合條件很好。",
+      B:"縫是縫起來了，針距看得出來有寬有窄，速度還可以再快一點。",
+      C:"傷口勉強對合，但流失得有點多。把縮放調高一階，穩住之後速度自然會回來。",
+      D:"針落得散、時間也拖太久。先別求快，把針尖停在圈裡等弧線填滿就好。",
+      F:"流失量觸頂，手術中止。下次縮短猶豫的時間——傷口不會等你。"
+    }[grade];
+
+    const mm=String(Math.floor(G.elapsed/60)).padStart(2,"0");
+    const ss=String(Math.floor(G.elapsed%60)).padStart(2,"0");
+    el.rReport.innerHTML =
+      `<div><dt>綜合分數</dt><dd>${score}</dd></div>`+
+      `<div><dt>平均精準度</dt><dd>${avgAcc.toFixed(1)}%</dd></div>`+
+      `<div><dt>完成針數</dt><dd>${G.done.length}/${L.stitches}</dd></div>`+
+      `<div><dt>手術時間</dt><dd>${mm}:${ss}</dd></div>`+
+      `<div><dt>${L.lossLabel}</dt><dd>${Math.round(G.loss)}%</dd></div>`+
+      `<div><dt>縮放設定</dt><dd>${scaleSetting}:1</dd></div>`;
+
+    el.btnNext.textContent = (survived && lv<LEVELS.length-1) ? "下一個病例" : "回病例選擇";
+    hideAll(); el.scResult.hidden = false;
+  }
+
+  function toMenu(){
+    mode="menu"; hideAll(); renderCases(); el.scMenu.hidden=false;
+  }
+
+  function renderCases(){
+    el.caseList.innerHTML="";
+    LEVELS.forEach((c,i)=>{
+      const open = i<unlocked;
+      const li = document.createElement("li");
+      li.className = cleared[i] ? "cleared" : (open?"open":"");
+      li.innerHTML =
+        `<span class="no">${String(i+1).padStart(2,"0")}</span>`+
+        `<span class="nm">${c.name}<small>${c.sub}</small></span>`+
+        `<span class="st">${cleared[i] ? cleared[i]+" 分" : (open?"可執行":"未解鎖")}</span>`;
+      if(open){
+        li.tabIndex=0;
+        li.addEventListener("click",()=>startLevel(i));
+        li.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();startLevel(i);} });
+      }
+      el.caseList.appendChild(li);
+    });
+  }
+
+  function updateDeckNote(){ el.deckNote.innerHTML = NOTES[scaleSetting]; }
+
+  /* ================= 輸入 ================= */
+  function canvasPt(e){
+    const r = cv.getBoundingClientRect();
+    return {x:(e.clientX-r.left)*(W/r.width), y:(e.clientY-r.top)*(H/r.height)};
+  }
+  cv.addEventListener("pointerdown", e=>{
+    if(mode!=="play") return;
+    try{cv.setPointerCapture(e.pointerId);}catch(err){}
+    G.grabbing=true; G.last=canvasPt(e);
+    if(!ac && sound){ try{ac=new (window.AudioContext||window.webkitAudioContext)();}catch(err){} }
+    e.preventDefault();
+  });
+  cv.addEventListener("pointermove", e=>{
+    if(mode!=="play"||!G.grabbing) return;
+    const p=canvasPt(e);
+    const dx=(p.x-G.last.x)/scaleSetting, dy=(p.y-G.last.y)/scaleSetting;
+    G.tip.x=Math.max(70,Math.min(W-70,G.tip.x+dx));
+    G.tip.y=Math.max(70,Math.min(VIEW_H-60,G.tip.y+dy));
+    const sp=Math.hypot(dx,dy);
+    G.jitter.vx+=(Math.random()-0.5)*sp*1.4;
+    G.jitter.vy+=(Math.random()-0.5)*sp*1.4;
+    G.last=p; e.preventDefault();
+  });
+  const release = e => { G.grabbing=false; if(e&&e.pointerId!=null){ try{cv.releasePointerCapture(e.pointerId);}catch(err){} } };
+  cv.addEventListener("pointerup", release);
+  cv.addEventListener("pointercancel", release);
+
+  /* ================= 迴圈 ================= */
+  let prev = performance.now()/1000;
+  function loop(now){
+    now/=1000;
+    const dt = Math.min(0.05, now-prev); prev=now;
+    G.breath += dt;
+
+    // ECG 一直跑
+    G.ecgPhase += dt*(G.bpm/60);
+    if(G.ecgPhase>1) G.ecgPhase-=1;
+    G.ecg.push(ecgWave(G.ecgPhase));
+    if(G.ecg.length>300) G.ecg.shift();
+
+    G.alerts.forEach(a=>a.life-=dt);
+    G.alerts = G.alerts.filter(a=>a.life>0);
+
+    if(mode==="play"){
+      G.elapsed += dt;
+
+      const amp = (1/scaleSetting)*(reduce?0.35:1);
+      G.jitter.vx += (Math.random()-0.5)*70*amp;
+      G.jitter.vy += (Math.random()-0.5)*70*amp;
+      G.jitter.vx*=0.90; G.jitter.vy*=0.90;
+      G.jitter.x=(G.jitter.x+G.jitter.vx*dt)*0.94;
+      G.jitter.y=(G.jitter.y+G.jitter.vy*dt)*0.94;
+
+      if(G.phase!=="done"){
+        const openRatio = 1-(G.done.length/L.stitches)*0.78;
+        G.loss += L.bleedRate*openRatio*dt;
+        if(G.loss>=100){ G.loss=100; finish(); }
+      }
+      G.bpm += ((L.breathe?86:74)+G.loss*0.62-G.bpm)*dt*0.9;
+
+      const tgt = currentTarget();
+      if(tgt){
+        const tp=tipReal();
+        const d=Math.hypot(tp.x-tgt.x, tp.y-tgt.y);
+        const tol = G.phase==="knot" ? L.tol+14 : L.tol;
+        if(d<tol){
+          G.hold+=dt; G.holdSamples.push(d);
+          if(G.hold>=G.holdNeed) commitAction();
+        } else if(G.hold>0){
+          G.hold=Math.max(0,G.hold-dt*2.2);
+          if(G.hold===0) G.holdSamples=[];
+        }
+      }
+      if(sound && G.phase!=="done"){
+        const iv=60/G.bpm;
+        if(now-lastBeat>iv){ lastBeat=now; tone(880,0.05,"sine",0.02); }
+      }
+    }
+
+    for(let i=G.particles.length-1;i>=0;i--){
+      const p=G.particles[i];
+      p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=220*dt;
+      if(p.life<=0) G.particles.splice(i,1);
+    }
+
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function ecgWave(p){
+    let v = 0;
+    v += 0.10*Math.exp(-Math.pow((p-0.14)/0.028,2));      // P
+    v -= 0.09*Math.exp(-Math.pow((p-0.275)/0.010,2));     // Q
+    v += 1.00*Math.exp(-Math.pow((p-0.300)/0.0085,2));    // R
+    v -= 0.26*Math.exp(-Math.pow((p-0.330)/0.013,2));     // S
+    v += 0.20*Math.exp(-Math.pow((p-0.470)/0.045,2));     // T
+    return v;
+  }
+
+  /* ================= 繪圖 ================= */
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    // --- 內視鏡影像 ---
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0,0,W,VIEW_H); ctx.clip();
+    if(L){
+      ctx.save();
+      if(L.scopeMask){
+        ctx.beginPath();
+        ctx.ellipse(W/2, VIEW_H/2, W*0.475, VIEW_H*0.60, 0, 0, Math.PI*2);
+        ctx.clip();
+      }
+      drawField(); drawWound(); drawSutures(); drawTargets();
+      ctx.restore();
+      drawParticles();
+      if(mode==="play") drawInstruments();
+      drawScopeOptics();
+      if(mode==="play") drawOverlayHud();
+    } else {
+      drawStandbyField();
+    }
+    ctx.restore();
+
+    // --- TilePro 資訊帶 ---
+    drawTilePro();
+  }
+
+  function drawStandbyField(){
+    ctx.fillStyle="#05070a"; ctx.fillRect(0,0,W,VIEW_H);
+    ctx.strokeStyle="rgba(159,216,207,.035)"; ctx.lineWidth=1;
+    for(let x=0;x<W;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,VIEW_H);ctx.stroke();}
+    for(let y=0;y<VIEW_H;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  }
+
+  function drawField(){
+    const bo = breathOffset();
+    if(L.key==="grape"){
+      ctx.fillStyle="#0a1a1d"; ctx.fillRect(0,0,W,VIEW_H);
+      ctx.fillStyle="#123038"; roundRect(120,110,660,400,10); ctx.fill();
+      ctx.strokeStyle="rgba(255,255,255,.05)"; ctx.lineWidth=1;
+      for(let x=142;x<760;x+=34){ctx.beginPath();ctx.moveTo(x,120);ctx.lineTo(x,500);ctx.stroke();}
+      const gx=450, gy=322;
+      const gg=ctx.createRadialGradient(gx-70,gy-80,20,gx,gy,230);
+      gg.addColorStop(0,"#8f5fb8"); gg.addColorStop(.45,"#5e3080"); gg.addColorStop(1,"#2c1140");
+      ctx.fillStyle=gg; ctx.beginPath(); ctx.ellipse(gx,gy,206,152,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle="rgba(255,255,255,.22)";
+      ctx.beginPath(); ctx.ellipse(gx-92,gy-80,42,23,-0.5,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle="rgba(255,255,255,.10)";
+      ctx.beginPath(); ctx.ellipse(gx+96,gy+66,52,25,0.4,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle="#3b6b2e";
+      ctx.beginPath(); ctx.ellipse(gx+150,gy-136,9,20,-0.6,0,Math.PI*2); ctx.fill();
+    }
+    else if(L.key==="skin"){
+      ctx.fillStyle="#16344f"; ctx.fillRect(0,0,W,VIEW_H);
+      ctx.fillStyle="#123b5c";
+      for(let i=0;i<9;i++) ctx.fillRect(0, i*68+((i%2)*6), W, 33);
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(450,320,300,188,0,0,Math.PI*2); ctx.clip();
+      const sg=ctx.createRadialGradient(400,256,30,450,320,340);
+      sg.addColorStop(0,"#e4b493"); sg.addColorStop(.55,"#cf9877"); sg.addColorStop(1,"#a97256");
+      ctx.fillStyle=sg; ctx.fillRect(140,110,620,420);
+      ctx.fillStyle="rgba(120,60,40,.10)";
+      for(let i=0;i<70;i++){
+        const px=150+((i*97)%600), py=140+((i*173)%370);
+        ctx.beginPath(); ctx.arc(px,py,1+((i*7)%3)*0.6,0,Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+      ctx.strokeStyle="rgba(6,16,26,.7)"; ctx.lineWidth=5;
+      ctx.beginPath(); ctx.ellipse(450,320,300,188,0,0,Math.PI*2); ctx.stroke();
+    }
+    else{
+      const bg=ctx.createRadialGradient(450,290,50,450,310,470);
+      bg.addColorStop(0,"#c4685f"); bg.addColorStop(.6,"#8b3a38"); bg.addColorStop(1,"#3d1416");
+      ctx.fillStyle=bg; ctx.fillRect(0,0,W,VIEW_H);
+      ctx.fillStyle="rgba(220,160,110,.28)";
+      ctx.beginPath(); ctx.moveTo(110,VIEW_H);
+      ctx.quadraticCurveTo(430,412+bo,790,VIEW_H); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.translate(0,bo);
+      const tg=ctx.createLinearGradient(0,210,0,420);
+      tg.addColorStop(0,"#f0a396"); tg.addColorStop(.42,"#dc7d72"); tg.addColorStop(1,"#9c4740");
+      ctx.fillStyle=tg;
+      ctx.beginPath();
+      ctx.moveTo(140,226);
+      ctx.bezierCurveTo(330,176,570,176,764,238);
+      ctx.lineTo(764,400);
+      ctx.bezierCurveTo(570,452,330,452,140,396);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle="rgba(255,255,255,.12)"; ctx.lineWidth=2;
+      for(let i=0;i<9;i++){
+        const x=186+i*66;
+        ctx.beginPath(); ctx.moveTo(x,206); ctx.quadraticCurveTo(x+12,312,x,420); ctx.stroke();
+      }
+      ctx.fillStyle="rgba(255,255,255,.15)";
+      ctx.beginPath(); ctx.ellipse(450,250,228,20,0,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+    G.pools.forEach(p=>{
+      ctx.fillStyle="rgba(120,14,18,.5)";
+      ctx.beginPath(); ctx.ellipse(p.x,p.y+bo,p.r,p.r*0.55,0,0,Math.PI*2); ctx.fill();
+    });
+  }
+
+  function openness(t){
+    let o=1;
+    G.done.forEach(s=>{ o=Math.min(o, Math.max(0.18, Math.abs(t-s.t)/0.15)); });
+    return o;
+  }
+
+  function drawWound(){
+    const N=60,a=[],b=[];
+    for(let i=0;i<=N;i++){
+      const t=i/N,p=woundPoint(t),n=woundNormal(t);
+      const g=L.gap*Math.sin(t*Math.PI)*openness(t);
+      a.push({x:p.x+n.x*g,y:p.y+n.y*g});
+      b.push({x:p.x-n.x*g,y:p.y-n.y*g});
+    }
+    ctx.beginPath(); ctx.moveTo(a[0].x,a[0].y);
+    a.forEach(p=>ctx.lineTo(p.x,p.y));
+    for(let i=b.length-1;i>=0;i--) ctx.lineTo(b[i].x,b[i].y);
+    ctx.closePath();
+    const wg=ctx.createLinearGradient(0,270,0,380);
+    if(L.key==="grape"){ wg.addColorStop(0,"#c9e08a"); wg.addColorStop(1,"#6f8f3a"); }
+    else { wg.addColorStop(0,"#8e1c22"); wg.addColorStop(1,"#4a0d11"); }
+    ctx.fillStyle=wg; ctx.fill();
+    ctx.strokeStyle = L.key==="grape" ? "rgba(40,15,60,.7)" : "rgba(70,10,14,.75)";
+    ctx.lineWidth=2; ctx.stroke();
+  }
+
+  function drawSutures(){
+    ctx.lineCap="round";
+    G.done.forEach(s=>{
+      const p=woundPoint(s.t), n=woundNormal(s.t), o=L.offset;
+      const e={x:p.x-n.x*o,y:p.y-n.y*o}, x2={x:p.x+n.x*o,y:p.y+n.y*o};
+      ctx.strokeStyle="rgba(26,30,36,.9)"; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(e.x,e.y); ctx.lineTo(x2.x,x2.y); ctx.stroke();
+      ctx.strokeStyle="rgba(236,241,246,.85)"; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.moveTo(e.x,e.y); ctx.lineTo(x2.x,x2.y); ctx.stroke();
+      ctx.fillStyle="#e8eef4"; ctx.beginPath(); ctx.arc(x2.x,x2.y,3.2,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle="rgba(26,30,36,.9)"; ctx.beginPath(); ctx.arc(e.x,e.y,2.4,0,Math.PI*2); ctx.fill();
+    });
+    if(G.thread){
+      const tp=tipReal();
+      ctx.strokeStyle="rgba(236,241,246,.7)"; ctx.lineWidth=1.6;
+      ctx.setLineDash([5,4]);
+      ctx.beginPath(); ctx.moveTo(G.thread.from.x,G.thread.from.y); ctx.lineTo(tp.x,tp.y); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  function drawTargets(){
+    if(mode!=="play") return;
+    const tgt=currentTarget();
+    if(!tgt||G.phase==="done") return;
+    const tol = G.phase==="knot" ? L.tol+14 : L.tol;
+    const pulse = 0.5+Math.sin(G.breath*4)*0.5;
+    const active = G.hold>0;
+
+    ctx.save();
+    ctx.strokeStyle = active ? "rgba(240,179,48,.95)" : `rgba(255,255,255,${0.35+pulse*0.4})`;
+    ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.arc(tgt.x,tgt.y,tol,0,Math.PI*2); ctx.stroke();
+    ctx.strokeStyle="rgba(255,255,255,.5)"; ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.moveTo(tgt.x-tol-9,tgt.y); ctx.lineTo(tgt.x-tol+5,tgt.y);
+    ctx.moveTo(tgt.x+tol-5,tgt.y); ctx.lineTo(tgt.x+tol+9,tgt.y);
+    ctx.moveTo(tgt.x,tgt.y-tol-9); ctx.lineTo(tgt.x,tgt.y-tol+5);
+    ctx.moveTo(tgt.x,tgt.y+tol-5); ctx.lineTo(tgt.x,tgt.y+tol+9);
+    ctx.stroke();
+    if(active){
+      ctx.strokeStyle="#f0b330"; ctx.lineWidth=4; ctx.lineCap="round";
+      ctx.beginPath();
+      ctx.arc(tgt.x,tgt.y,tol+7,-Math.PI/2,-Math.PI/2+Math.PI*2*(G.hold/G.holdNeed));
+      ctx.stroke(); ctx.lineCap="butt";
+    }
+    hudText(G.phase==="entry"?"ENTRY":G.phase==="exit"?"EXIT":"KNOT",
+            tgt.x, tgt.y-tol-14, {size:10, align:"center", color:"rgba(255,255,255,.8)"});
+    ctx.restore();
+  }
+
+  function drawParticles(){
+    G.particles.forEach(p=>{
+      ctx.globalAlpha=Math.max(0,p.life/p.max);
+      ctx.fillStyle="#ffe9c9";
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+  }
+
+  function drawInstruments(){
+    drawArm(-30,-30,{x:225,y:VIEW_H-120},"#8d99a6",false);
+    drawArm(W+30,-40,tipReal(),"#c9d4de",true);
+  }
+
+  function drawArm(sx,sy,tip,color,active){
+    const wristLen=78;
+    const ang=Math.atan2(tip.y-sy,tip.x-sx);
+    const wx=tip.x-Math.cos(ang)*wristLen, wy=tip.y-Math.sin(ang)*wristLen;
+    ctx.save(); ctx.lineCap="round";
+    ctx.strokeStyle="rgba(0,0,0,.32)"; ctx.lineWidth=15;
+    ctx.beginPath(); ctx.moveTo(sx+8,sy+10); ctx.lineTo(wx+8,wy+10); ctx.stroke();
+    const sg=ctx.createLinearGradient(sx,sy,wx,wy);
+    sg.addColorStop(0,"#2b3843"); sg.addColorStop(1,color);
+    ctx.strokeStyle=sg; ctx.lineWidth=12;
+    ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(wx,wy); ctx.stroke();
+    ctx.strokeStyle="rgba(255,255,255,.22)"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(sx,sy-3); ctx.lineTo(wx,wy-3); ctx.stroke();
+    ctx.fillStyle="#4a5763"; ctx.beginPath(); ctx.arc(wx,wy,7.5,0,Math.PI*2); ctx.fill();
+    const jaw=26, spread = active ? (G.hold>0?0.10:0.30) : 0.22;
+    [-1,1].forEach(s=>{
+      ctx.strokeStyle=color; ctx.lineWidth=5;
+      ctx.beginPath(); ctx.moveTo(wx,wy);
+      ctx.lineTo(wx+Math.cos(ang+s*spread)*jaw, wy+Math.sin(ang+s*spread)*jaw);
+      ctx.stroke();
+    });
+    if(active){
+      ctx.strokeStyle="#eef4f8"; ctx.lineWidth=2.6;
+      ctx.beginPath(); ctx.arc(tip.x,tip.y,15,ang+0.5,ang+2.7); ctx.stroke();
+      ctx.fillStyle = G.hold>0 ? "#f0b330" : "#ffffff";
+      ctx.beginPath(); ctx.arc(tip.x,tip.y,2.4,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawScopeOptics(){
+    const v=ctx.createRadialGradient(W/2,VIEW_H/2,VIEW_H*0.36,W/2,VIEW_H/2,VIEW_H*0.92);
+    v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(0,0,0,.70)");
+    ctx.fillStyle=v; ctx.fillRect(0,0,W,VIEW_H);
+    if(L&&L.scopeMask){
+      ctx.fillStyle="#000";
+      ctx.beginPath(); ctx.rect(0,0,W,VIEW_H);
+      ctx.ellipse(W/2,VIEW_H/2,W*0.475,VIEW_H*0.60,0,0,Math.PI*2,true);
+      ctx.fill();
+    }
+    ctx.fillStyle="rgba(0,0,0,.09)";
+    for(let y=0;y<VIEW_H;y+=3) ctx.fillRect(0,y,W,1);
+    if(mode==="play"&&G.loss>55){
+      ctx.fillStyle=`rgba(180,20,26,${(G.loss-55)/45*0.26})`;
+      ctx.fillRect(0,0,W,VIEW_H);
+    }
+  }
+
+  /* ---- 影像上的線稿式疊層（真機風格：白色細線 + 全大寫小字） ---- */
+  function hudText(txt,x,y,o){
+    o=o||{};
+    ctx.save();
+    ctx.font = `${o.weight||500} ${o.size||11}px "Helvetica Neue",Helvetica,Arial,sans-serif`;
+    if("letterSpacing" in ctx) ctx.letterSpacing = (o.ls||1.4)+"px";
+    ctx.textAlign = o.align||"left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = o.color||"rgba(255,255,255,.86)";
+    ctx.fillText(txt,x,y);
+    ctx.restore();
+  }
+
+  function drawOverlayHud(){
+    const pad = 22;
+
+    // 左上：警示訊息
+    G.alerts.forEach((a,i)=>{
+      const al = Math.min(1, a.life/0.5);
+      ctx.globalAlpha = al;
+      const c = a.kind==="warn" ? "rgba(240,179,48,.95)" : "rgba(255,255,255,.8)";
+      ctx.strokeStyle=c; ctx.lineWidth=1.2;
+      ctx.beginPath();
+      ctx.moveTo(pad, pad+i*20+6); ctx.lineTo(pad+11, pad+i*20+6);
+      ctx.moveTo(pad+5.5, pad+i*20+1); ctx.lineTo(pad+5.5, pad+i*20+6);
+      ctx.stroke();
+      hudText(a.text, pad+18, pad+i*20+4, {size:10.5, color:c});
+      ctx.globalAlpha = 1;
+    });
+
+    // 右上：縮放與濾除狀態
+    hudText(`SCALE ${scaleSetting}:1`, W-pad, pad+4, {align:"right", size:10.5});
+    hudText("TREMOR FILTER ON", W-pad, pad+22, {align:"right", size:10.5, color:"rgba(255,255,255,.5)"});
+    hudText(L.arms[2], W-pad, pad+40, {align:"right", size:10.5, color:"rgba(255,255,255,.5)"});
+
+    // 底部器械列（真機的 arm status icons）
+    const slots = 3, sw = 190, gap = 10;
+    const totalW = slots*sw + (slots-1)*gap;
+    let x0 = (W-totalW)/2, y0 = VIEW_H-52;
+    for(let i=0;i<slots;i++){
+      const x = x0 + i*(sw+gap);
+      const isActive = i===0;
+      ctx.globalAlpha = isActive ? 1 : 0.42;
+      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1;
+      ctx.strokeRect(x+.5, y0+.5, sw, 34);
+      if(isActive){
+        ctx.fillStyle="rgba(255,255,255,.09)"; ctx.fillRect(x+1,y0+1,sw-2,33);
+        ctx.strokeStyle="rgba(255,255,255,.9)"; ctx.strokeRect(x+.5,y0+.5,sw,34);
+      }
+      // 臂號
+      hudText(String(i+1), x+13, y0+17, {size:13, color:"rgba(255,255,255,.9)"});
+      // 器械線稿圖示
+      drawInstrIcon(x+30, y0+17, i);
+      // 名稱
+      hudText(L.arms[i], x+56, y0+17, {size:9.5, ls:1.1, color:"rgba(255,255,255,.85)"});
+      ctx.globalAlpha = 1;
+    }
+    // 左右主控指示
+    hudText("L", x0-30, y0+17, {size:11, color:"rgba(255,255,255,.35)"});
+    hudText("R", x0+totalW+22, y0+17, {size:11, color:G.grabbing?"rgba(159,216,207,.95)":"rgba(255,255,255,.35)"});
+
+    // 底部中央提示（中文操作步驟）
+    const steps = {
+      entry:"拖曳移動針尖 → 停進目標圈穩住",
+      exit:"穿過組織 → 停在對側出針點穩住",
+      knot:"按住畫面打結收線",
+      done:"縫合完成"
+    };
+    ctx.save();
+    ctx.font = '12px "PingFang TC","Noto Sans TC",sans-serif';
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillStyle="rgba(255,255,255,.6)";
+    ctx.fillText(steps[G.phase]||"", W/2, VIEW_H-12);
+    ctx.restore();
+  }
+
+  function drawInstrIcon(cx,cy,i){
+    ctx.save();
+    ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=1.2; ctx.lineCap="round";
+    ctx.beginPath();
+    if(i===2){ // 內視鏡
+      ctx.moveTo(cx-9,cy); ctx.lineTo(cx+3,cy);
+      ctx.moveTo(cx+3,cy-5); ctx.lineTo(cx+9,cy-8);
+      ctx.lineTo(cx+9,cy+8); ctx.lineTo(cx+3,cy+5);
+      ctx.closePath();
+    } else { // 持針器 / 鉗
+      ctx.moveTo(cx-9,cy); ctx.lineTo(cx+1,cy);
+      ctx.moveTo(cx+1,cy); ctx.lineTo(cx+9,cy-5);
+      ctx.moveTo(cx+1,cy); ctx.lineTo(cx+9,cy+5);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---- TilePro 資訊帶 ---- */
+  function drawTilePro(){
+    const y=TILE_Y, h=H-TILE_Y;
+    ctx.fillStyle="#000"; ctx.fillRect(0,y,W,h);
+    ctx.strokeStyle="#1a1e22"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(0,y+.5); ctx.lineTo(W,y+.5); ctx.stroke();
+
+    const t1w = 330, t2x = t1w+1;
+    ctx.beginPath(); ctx.moveTo(t1w+.5,y); ctx.lineTo(t1w+.5,H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W-250.5,y); ctx.lineTo(W-250.5,H); ctx.stroke();
+
+    // 1) 生命徵象 + ECG
+    hudText("VITALS", 16, y+16, {size:9, color:"rgba(255,255,255,.35)"});
+    const crit = G.loss>70, warn = G.loss>40;
+    const vc = crit ? "#e2534b" : warn ? "#f0b330" : "#5ad2a8";
+    hudText("HR", 16, y+42, {size:9.5, color:"rgba(255,255,255,.4)"});
+    ctx.save();
+    ctx.font='600 22px ui-monospace,Menlo,monospace'; ctx.fillStyle=vc;
+    ctx.textBaseline="middle"; ctx.fillText(String(Math.round(G.bpm)), 38, y+44);
+    ctx.restore();
+    hudText("BPM", 82, y+50, {size:8.5, color:"rgba(255,255,255,.3)"});
+
+    // ECG 波形
+    ctx.save();
+    ctx.beginPath(); ctx.rect(112,y+12,208,h-24); ctx.clip();
+    ctx.strokeStyle=vc; ctx.lineWidth=1.4; ctx.beginPath();
+    const base=y+h/2, amp=h*0.34;
+    for(let i=0;i<G.ecg.length;i++){
+      const px=112+(i/G.ecg.length)*208;
+      const py=base-G.ecg[i]*amp;
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 2) 病例資料
+    if(L){
+      hudText("CASE", t2x+16, y+16, {size:9, color:"rgba(255,255,255,.35)"});
+      hudText(L.proc, t2x+16, y+36, {size:11, color:"rgba(255,255,255,.85)"});
+      hudText(L.patient, t2x+16, y+55, {size:10, color:"rgba(255,255,255,.45)"});
+      hudText(L.arms[0], t2x+16, y+74, {size:9.5, color:"rgba(255,255,255,.35)"});
+    } else {
+      hudText("NO ACTIVE CASE", t2x+16, y+h/2, {size:11, color:"rgba(255,255,255,.3)"});
+    }
+
+    // 3) 流失量 + 進度 + 時間
+    const rx = W-250+16;
+    if(L){
+      hudText(L.loseWord, rx, y+16, {size:9, color:"rgba(255,255,255,.35)"});
+      hudText(Math.round(G.loss)+"%", rx+200, y+16, {size:10, align:"right", color:vc});
+      // 條
+      ctx.fillStyle="#1a1e22"; ctx.fillRect(rx, y+28, 200, 5);
+      ctx.fillStyle = crit?"#e2534b":warn?"#f0b330":"#8a2a2e";
+      ctx.fillRect(rx, y+28, 200*Math.min(1,G.loss/100), 5);
+
+      // 針數 pips
+      hudText("SUTURES", rx, y+48, {size:9, color:"rgba(255,255,255,.35)"});
+      for(let i=0;i<L.stitches;i++){
+        const px=rx+i*15, py=y+62;
+        const st = i<G.done.length ? "done" : (i===G.idx&&G.phase!=="done" ? "now":"");
+        ctx.fillStyle = st==="done" ? "rgba(255,255,255,.85)" : st==="now" ? "#f0b330" : "#22282d";
+        ctx.fillRect(px,py,11,4);
+      }
+      const mm=String(Math.floor(G.elapsed/60)).padStart(2,"0");
+      const ss=String(Math.floor(G.elapsed%60)).padStart(2,"0");
+      hudText(mm+":"+ss, rx+200, y+70, {size:13, align:"right", color:"rgba(255,255,255,.8)"});
+    } else {
+      hudText("STANDBY", rx, y+h/2, {size:11, color:"rgba(255,255,255,.3)"});
+    }
+  }
+
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath(); ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  }
+
+  /* ================= 控制項 ================= */
+  function headIn(){
+    if(mode!=="head") return;
+    mode="menu"; el.scHead.hidden=true; renderCases(); el.scMenu.hidden=false;
+    if(sound){ try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+    tone(520,0.08,"sine",0.04);
+  }
+  el.scHead.addEventListener("click", headIn);
+  el.scHead.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();headIn();} });
+
+  $("segScale").addEventListener("click", e=>{
+    const b=e.target.closest("button"); if(!b) return;
+    scaleSetting=+b.dataset.s;
+    [...e.currentTarget.children].forEach(x=>x.setAttribute("aria-pressed", x===b?"true":"false"));
+    updateDeckNote();
+    if(mode==="play") alert_("MOTION SCALE "+scaleSetting+":1","info");
+  });
+  $("btnSound").addEventListener("click", e=>{
+    sound=!sound;
+    e.currentTarget.setAttribute("aria-pressed", sound?"true":"false");
+    e.currentTarget.textContent = sound?"音效":"靜音";
+  });
+  $("btnAbort").addEventListener("click", ()=>{ if(mode==="play"){ L=null; toMenu(); } });
+  $("btnStart").addEventListener("click", ()=>{
+    const next = cleared.findIndex((c,i)=> !c && i<unlocked);
+    startLevel(next===-1 ? Math.min(unlocked-1, LEVELS.length-1) : next);
+  });
+  $("btnHow").addEventListener("click", ()=>{ hideAll(); el.scHow.hidden=false; });
+  $("btnBack").addEventListener("click", ()=>{ hideAll(); el.scMenu.hidden=false; });
+  $("btnRetry").addEventListener("click", ()=> startLevel(lv));
+  el.btnNext.addEventListener("click", ()=>{
+    if(cleared[lv] && lv<LEVELS.length-1) startLevel(lv+1);
+    else { L=null; toMenu(); }
+  });
+
+  renderCases();
+  requestAnimationFrame(loop);
+})();
+</script>
